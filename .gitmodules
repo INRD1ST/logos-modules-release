@@ -151,11 +151,6 @@
 [submodule "submodules/logos-monerod-ui"]
 	path = submodules/logos-monerod-ui
 	url = https://github.com/logos-co/logos-monerod-ui
-[submodule "submodules/logos-rln-modules"]
-	path = submodules/logos-rln-modules
-	url = https://github.com/logos-co/logos-rln-modules
-	module = logos-lez-rln-module
-	module = logos-rln-module
 [submodule "submodules/logos-token-module"]
 	path = submodules/logos-token-module
 	url = https://github.com/logos-blockchain/logos-token-module
@@ -237,3 +232,6 @@
 [submodule "submodules/openmetrics-ui"]
 	path = submodules/openmetrics-ui
 	url = https://github.com/logos-co/openmetrics-ui
+[submodule "submodules/logos-membership-allocation-module"]
+	path = submodules/logos-membership-allocation-module
+	url = https://github.com/logos-co/logos-membership-allocation-module
