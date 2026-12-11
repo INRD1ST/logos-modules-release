@@ -140,6 +140,11 @@ Open a PR to `main` that bumps your submodule commit **and** the version
 in your module's `metadata.json`, then merge it. That's the whole procedure,
  there is no button to press and no tag to push.
 
+Every PR builds each submodule it changes, on every platform that module's
+flake exposes (`pr-build.yml`; nothing is signed or published). `main`
+requires that workflow's `All module builds` check, so a PR whose module
+doesn't build can't be merged. Jenkins wouldn't publish that module anyway.
+
 On every merge to `main` the Jenkins release pipeline:
 
 1. Compares each module's `metadata.json` version against the published
