@@ -1,6 +1,6 @@
 #!/usr/bin/env groovy
 
-library 'status-jenkins-lib@v1.10.3'
+library 'status-jenkins-lib@v1.10.6'
 
 /* Windows packages are mingw cross builds, so this runs on the Linux x86_64 agent. */
 VARIANT = 'windows-amd64'

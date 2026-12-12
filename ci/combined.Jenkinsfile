@@ -1,6 +1,6 @@
 #!/usr/bin/env groovy
 
-library 'status-jenkins-lib@v1.10.3'
+library 'status-jenkins-lib@v1.10.6'
 
 /* `system` is the flake system (packages.<system>.lgx-portable),
  * `variant` the pkg/<module>__<variant>.lgx suffix the platform job writes. */
@@ -129,6 +129,7 @@ pipeline {
         PLATFORMS.each { p ->
           echo "  ${p.name}: ${modulesFor(p).join(', ') ?: '<none>'}"
         }
+        notifyDiscord(true)
       } }
     }
 
@@ -229,6 +230,7 @@ pipeline {
             desc:    readFile("${out}/NOTES").trim(),
             files:   (findFiles(glob: "${out}/*.lgx") as List) +
                      (findFiles(glob: "${out}/sidecar.json") as List),
+            credentialsId: 'gh-release-logos-modules-release',
           )
           published[m] = tag
           echo "Published ${tag}"
@@ -294,9 +296,10 @@ def modulesFor(Map platform) {
   return targets.findAll { m, systems -> platform.system in systems }.keySet() as List
 }
 
-def notifyDiscord() {
+def notifyDiscord(Boolean start = false) {
   if (!params.PUBLISH) { return }
-  if (!targets && currentBuild.currentResult == 'SUCCESS') { return }
+  if (start && !targets) { return }
+  if (!start && !targets && currentBuild.currentResult == 'SUCCESS') { return }
 
   def lines = []
   if (urls) {
@@ -311,9 +314,14 @@ def notifyDiscord() {
   }
   modules.each { m ->
     def st = storage[m] ?: [:]
-    def line = "`${m}`: " + (published[m]   ? "PUBLISHED `${published[m]}`" :
-                             notReleased[m] ? "NOT RELEASED (${notReleased[m]})" :
-                                              'NOT PUBLISHED')
+    def line = "`${m}`: "
+    if (notReleased[m]) {
+      line += "NOT RELEASED (${notReleased[m]})"
+    } else if (start) {
+      line += PLATFORMS.findAll { it.system in targets[m] }.collect { it.variant }.join(', ')
+    } else {
+      line += published[m] ? "PUBLISHED `${published[m]}`" : 'NOT PUBLISHED'
+    }
     if (st) {
       line += ' | storage ' + ['test', 'dev'].collect { net ->
         "${net}: `${(st[net] ?: 'skipped').toUpperCase()}`"
@@ -336,9 +344,10 @@ def notifyDiscord() {
   try {
     discord.send(
       cred:    'discord-logos-releases-webhook',
+      header:  start ? '**Release started**' : null,
       descPre: lines.join('\n'),
     )
-  } catch (ex) {
+  } catch (Throwable ex) {
     echo "WARNING: Discord notification failed: ${ex.message}"
   }
 }

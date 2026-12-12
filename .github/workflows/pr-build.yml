@@ -58,18 +58,22 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          # Submodule gitlinks that changed between the PR base and head.
-          # A pointer bump shows up as a changed path `submodules/<name>`.
+          # Submodule gitlinks the PR changed since it branched off (three
+          # dots: base.sha can be ahead of the branch point, and pins bumped
+          # on main since then aren't this PR's). A pointer bump shows up
+          # as a changed path `submodules/<name>`. Captured first so a git
+          # failure fails the step instead of reading as "nothing changed".
+          diff=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- 'submodules/*')
+          gitmodules=$(git config --file .gitmodules --get-regexp '^submodule\..*\.path$')
           # Plain `while read` (not `mapfile`) so this runs on bash 3.2 too.
           changed=()
           while IFS= read -r line; do [[ -n "$line" ]] && changed+=("$line"); done \
-            < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 'submodules/*' \
-                | awk -F/ 'NF>=2 {print $1"/"$2}' | sort -u)
+            < <(printf '%s\n' "$diff" | awk -F/ 'NF>=2 {print $1"/"$2}' | sort -u)
           # Paths that are still submodules at HEAD — this drops a submodule
           # the PR REMOVED (gone from .gitmodules), which has nothing to build.
           known=()
           while IFS= read -r line; do [[ -n "$line" ]] && known+=("$line"); done \
-            < <(git config --file .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{print $2}')
+            < <(printf '%s\n' "$gitmodules" | awk '{print $2}')
 
           modules='[]'
           for path in "${changed[@]:-}"; do
@@ -128,3 +132,28 @@ jobs:
       # default branch). Empty on fork PRs: they build reading the cache
       # and push nothing.
       ATTIC_TOKEN_CI: ${{ secrets.ATTIC_TOKEN_CI }}
+
+  # The one check the `main` ruleset requires. Build check names depend on
+  # which modules a PR touches, so the ruleset can't name them; this job
+  # has a fixed name and fails unless every module build passed. `always()`
+  # (not `!cancelled()`) so a cancelled or failed run still reports a
+  # failure here: a skipped required check would count as passing.
+  all-builds:
+    name: All module builds
+    needs: [detect, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check detect and every module build passed
+        shell: bash
+        env:
+          DETECT: ${{ needs.detect.result }}
+          ANY: ${{ needs.detect.outputs.any }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "detect: $DETECT (any: $ANY), build: $BUILD"
+          [[ "$DETECT" == success ]] || exit 1
+          [[ "$BUILD" == success ]] && exit 0
+          # build is skipped only when the PR changes no submodule.
+          [[ "$BUILD" == skipped && "$ANY" == false ]] || exit 1

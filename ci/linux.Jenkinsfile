@@ -1,6 +1,6 @@
 #!/usr/bin/env groovy
 
-library 'status-jenkins-lib@v1.10.3'
+library 'status-jenkins-lib@v1.10.6'
 
 /* Shared by both Linux jobs; the arch comes from the job path. */
 ARCH    = env.JOB_NAME.contains('aarch64') ? 'aarch64' : 'x86_64'

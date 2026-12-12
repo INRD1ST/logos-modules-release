@@ -1,6 +1,6 @@
 #!/usr/bin/env groovy
 
-library 'status-jenkins-lib@v1.10.3'
+library 'status-jenkins-lib@v1.10.6'
 
 VARIANT = 'darwin-arm64'
 
